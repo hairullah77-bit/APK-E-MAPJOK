@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Aplikasi Manajemen Penilaian PJOK SD new",
+  "description": "Sistem manajemen penilaian PJOK Sekolah Dasar untuk pengelolaan peserta didik, input nilai, rubrik praktik, pengolahan nilai otomatis, rekapitulasi, dan cetak laporan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

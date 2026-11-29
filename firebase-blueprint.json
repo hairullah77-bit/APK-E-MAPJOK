@@ -1,0 +1,275 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Akun guru PJOK yang terdaftar di aplikasi E-MAPJOK.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID pemilik akun.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email Google terverifikasi pengguna.",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "namaLengkap": {
+          "type": "string",
+          "description": "Nama lengkap guru PJOK.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "nip": {
+          "type": "string",
+          "description": "NIP atau NUPTK guru PJOK.",
+          "maxLength": 40
+        },
+        "namaSekolah": {
+          "type": "string",
+          "description": "Nama sekolah dasar tempat mengajar.",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "kota": {
+          "type": "string",
+          "description": "Kota atau kabupaten sekolah.",
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "description": "Peran pengguna dalam sistem.",
+          "enum": ["guru"]
+        },
+        "registered": {
+          "type": "boolean",
+          "description": "Status bahwa akun telah terdaftar secara resmi."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pendaftaran akun."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan profil akun."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "namaLengkap",
+        "nip",
+        "namaSekolah",
+        "kota",
+        "role",
+        "registered",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PjokWorkspaceMeta": {
+      "title": "PjokWorkspaceMeta",
+      "description": "Konfigurasi sekolah dan pengaturan penilaian PJOK milik guru.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik workspace.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "version": {
+          "type": "integer",
+          "description": "Versi skema data aplikasi."
+        },
+        "school": {
+          "type": "object",
+          "description": "Identitas sekolah dasar dan guru PJOK."
+        },
+        "settings": {
+          "type": "object",
+          "description": "Pengaturan KKTP, bobot nilai, predikat, dan konfigurasi kelas."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan workspace."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan workspace."
+        }
+      },
+      "required": ["ownerId", "version", "school", "settings", "createdAt", "updatedAt"]
+    },
+    "StudentDoc": {
+      "title": "StudentDoc",
+      "description": "Data peserta didik kelas 1 sampai 6 pada workspace guru.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik workspace.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nis": {
+          "type": "string",
+          "description": "Nomor Induk Siswa.",
+          "maxLength": 40
+        },
+        "nama": {
+          "type": "string",
+          "description": "Nama lengkap peserta didik.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "kelas": {
+          "type": "integer",
+          "description": "Tingkat kelas SD (1-6)."
+        },
+        "jenisKelamin": {
+          "type": "string",
+          "description": "Jenis kelamin peserta didik.",
+          "enum": ["L", "P"]
+        },
+        "noAbsen": {
+          "type": "integer",
+          "description": "Nomor urut absen siswa."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan data siswa."
+        }
+      },
+      "required": ["ownerId", "nis", "nama", "kelas", "jenisKelamin", "noAbsen", "updatedAt"]
+    },
+    "GradeDoc": {
+      "title": "GradeDoc",
+      "description": "Catatan nilai PJOK peserta didik.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik workspace.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "description": "ID peserta didik terkait.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kelas": {
+          "type": "integer",
+          "description": "Tingkat kelas SD (1-6)."
+        },
+        "semester": {
+          "type": "string",
+          "description": "Semester penilaian.",
+          "enum": ["Ganjil", "Genap"]
+        },
+        "tahunPelajaran": {
+          "type": "string",
+          "description": "Tahun pelajaran aktif.",
+          "minLength": 4,
+          "maxLength": 30
+        },
+        "locked": {
+          "type": "boolean",
+          "description": "Status kunci finalisasi nilai."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan nilai."
+        }
+      },
+      "required": ["ownerId", "studentId", "kelas", "semester", "tahunPelajaran", "locked", "updatedAt"]
+    },
+    "HistoryDoc": {
+      "title": "HistoryDoc",
+      "description": "Riwayat aktivitas pengelolaan data dan penilaian.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik workspace.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Cap waktu ISO aktivitas.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "aktivitas": {
+          "type": "string",
+          "description": "Judul aktivitas.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "detail": {
+          "type": "string",
+          "description": "Rincian aktivitas.",
+          "maxLength": 300
+        },
+        "semester": {
+          "type": "string",
+          "description": "Semester saat aktivitas terjadi.",
+          "enum": ["Ganjil", "Genap"]
+        },
+        "tahunPelajaran": {
+          "type": "string",
+          "description": "Tahun pelajaran saat aktivitas terjadi.",
+          "minLength": 4,
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pencatatan server."
+        }
+      },
+      "required": ["ownerId", "timestamp", "aktivitas", "detail", "semester", "tahunPelajaran", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Profil akun terdaftar guru PJOK."
+    },
+    "/workspaces/{userId}": {
+      "schema": { "$ref": "#/entities/PjokWorkspaceMeta" },
+      "description": "Identitas sekolah dan pengaturan penilaian per akun guru."
+    },
+    "/workspaces/{userId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentDoc" },
+      "description": "Daftar peserta didik milik guru."
+    },
+    "/workspaces/{userId}/grades/{gradeId}": {
+      "schema": { "$ref": "#/entities/GradeDoc" },
+      "description": "Data nilai PJOK peserta didik milik guru."
+    },
+    "/workspaces/{userId}/history/{historyId}": {
+      "schema": { "$ref": "#/entities/HistoryDoc" },
+      "description": "Log riwayat aktivitas penilaian milik guru."
+    }
+  }
+}

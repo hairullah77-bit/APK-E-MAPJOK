@@ -1,0 +1,263 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isRegisteredUser(userId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function hasWorkspace(userId) {
+      return existsAfter(/databases/$(database)/documents/workspaces/$(userId));
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNumberOrNull(data, key) {
+      return !(key in data) || data[key] == null || (data[key] is number && data[key] >= 0 && data[key] <= 100);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'namaLengkap', 'nip', 'namaSekolah', 'kota', 'role', 'registered', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'namaLengkap', 'nip', 'namaSekolah', 'kota', 'role', 'registered', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.email == request.auth.token.email
+        && data.namaLengkap is string && data.namaLengkap.size() >= 2 && data.namaLengkap.size() <= 120
+        && data.nip is string && data.nip.size() <= 40
+        && data.namaSekolah is string && data.namaSekolah.size() >= 2 && data.namaSekolah.size() <= 160
+        && data.kota is string && data.kota.size() <= 100
+        && data.role is string && data.role == 'guru'
+        && data.registered is bool && data.registered == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceMeta(data, userId) {
+      return data.keys().hasAll(['ownerId', 'version', 'school', 'settings', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'version', 'school', 'settings', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.version is int && data.version >= 1 && data.version <= 100
+        && data.school is map
+        && data.school.namaSekolah is string && data.school.namaSekolah.size() <= 160
+        && data.school.namaGuruPjok is string && data.school.namaGuruPjok.size() <= 120
+        && data.school.tahunPelajaran is string && data.school.tahunPelajaran.size() <= 30
+        && data.school.semesterAktif is string && data.school.semesterAktif in ['Ganjil', 'Genap']
+        && data.settings is map
+        && data.settings.kktpDefault is number && data.settings.kktpDefault >= 0 && data.settings.kktpDefault <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data, userId) {
+      return data.keys().hasAll(['ownerId', 'nis', 'nama', 'kelas', 'jenisKelamin', 'noAbsen', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'nis', 'nama', 'kelas', 'jenisKelamin', 'noAbsen', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.nis is string && data.nis.size() <= 40
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 140
+        && data.kelas is int && data.kelas >= 1 && data.kelas <= 6
+        && data.jenisKelamin is string && data.jenisKelamin in ['L', 'P']
+        && data.noAbsen is int && data.noAbsen >= 1 && data.noAbsen <= 500
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGrade(data, userId) {
+      return data.keys().hasAll(['ownerId', 'studentId', 'kelas', 'semester', 'tahunPelajaran', 'locked', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'studentId', 'kelas', 'semester', 'tahunPelajaran',
+          'elemen', 'materi', 'jenisPenilaian',
+          'pengetahuan1', 'pengetahuan2', 'pengetahuan3', 'pengetahuan',
+          'keterampilan1', 'keterampilan2', 'keterampilan3', 'keterampilan',
+          'sasPengetahuan', 'sasKeterampilan', 'sas',
+          'nilaiAkhir', 'predikat', 'keterangan', 'locked', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && isValidId(data.studentId)
+        && data.kelas is int && data.kelas >= 1 && data.kelas <= 6
+        && data.semester is string && data.semester in ['Ganjil', 'Genap']
+        && data.tahunPelajaran is string && data.tahunPelajaran.size() >= 4 && data.tahunPelajaran.size() <= 30
+        && isOptionalString(data, 'elemen', 120)
+        && isOptionalString(data, 'materi', 200)
+        && isOptionalString(data, 'jenisPenilaian', 100)
+        && isOptionalNumberOrNull(data, 'pengetahuan1')
+        && isOptionalNumberOrNull(data, 'pengetahuan2')
+        && isOptionalNumberOrNull(data, 'pengetahuan3')
+        && isOptionalNumberOrNull(data, 'pengetahuan')
+        && isOptionalNumberOrNull(data, 'keterampilan1')
+        && isOptionalNumberOrNull(data, 'keterampilan2')
+        && isOptionalNumberOrNull(data, 'keterampilan3')
+        && isOptionalNumberOrNull(data, 'keterampilan')
+        && isOptionalNumberOrNull(data, 'sasPengetahuan')
+        && isOptionalNumberOrNull(data, 'sasKeterampilan')
+        && isOptionalNumberOrNull(data, 'sas')
+        && isOptionalNumberOrNull(data, 'nilaiAkhir')
+        && isOptionalString(data, 'predikat', 40)
+        && (!( 'keterangan' in data ) || data.keterangan in ['Tuntas', 'Belum Tuntas', '-'])
+        && data.locked is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHistory(data, userId) {
+      return data.keys().hasAll(['ownerId', 'timestamp', 'aktivitas', 'detail', 'semester', 'tahunPelajaran', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'timestamp', 'aktivitas', 'detail', 'kelas', 'semester', 'tahunPelajaran', 'createdAt'])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.timestamp is string && data.timestamp.size() >= 1 && data.timestamp.size() <= 60
+        && data.aktivitas is string && data.aktivitas.size() >= 1 && data.aktivitas.size() <= 120
+        && data.detail is string && data.detail.size() <= 300
+        && (!('kelas' in data) || data.kelas == null || (data.kelas is int && data.kelas >= 1 && data.kelas <= 6))
+        && data.semester is string && data.semester in ['Ganjil', 'Genap']
+        && data.tahunPelajaran is string && data.tahunPelajaran.size() >= 4 && data.tahunPelajaran.size() <= 30
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection: Registered Users (PII Strictly Owner-Only) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().role == existing().role
+        && incoming().registered == existing().registered
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['namaLengkap', 'nip', 'namaSekolah', 'kota', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // --- Collection: Teacher Workspaces ---
+    match /workspaces/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidWorkspaceMeta(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isRegisteredUser(userId);
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidWorkspaceMeta(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['school', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['settings', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['school', 'settings', 'version', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      // Subcollection: Students
+      match /students/{studentId} {
+        allow get: if isValidId(userId) && isValidId(studentId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(studentId)
+          && isOwner(userId)
+          && isValidStudent(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && hasWorkspace(userId);
+        allow update: if isValidId(userId) && isValidId(studentId)
+          && isOwner(userId)
+          && isValidStudent(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['nis', 'nama', 'kelas', 'jenisKelamin', 'noAbsen', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(studentId) && isOwner(userId);
+      }
+
+      // Subcollection: Grades
+      match /grades/{gradeId} {
+        allow get: if isValidId(userId) && isValidId(gradeId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(gradeId)
+          && isOwner(userId)
+          && isValidGrade(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && hasWorkspace(userId);
+        allow update: if isValidId(userId) && isValidId(gradeId)
+          && isOwner(userId)
+          && isValidGrade(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().studentId == existing().studentId
+          && incoming().updatedAt == request.time
+          && (
+            (
+              existing().locked == true
+              && incoming().locked == false
+              && incoming().diff(existing()).affectedKeys().hasOnly(['locked', 'updatedAt'])
+            ) ||
+            (
+              existing().locked == false
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'elemen', 'materi', 'jenisPenilaian',
+                'pengetahuan1', 'pengetahuan2', 'pengetahuan3', 'pengetahuan',
+                'keterampilan1', 'keterampilan2', 'keterampilan3', 'keterampilan',
+                'sasPengetahuan', 'sasKeterampilan', 'sas',
+                'nilaiAkhir', 'predikat', 'keterangan', 'locked', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(userId) && isValidId(gradeId)
+          && isOwner(userId)
+          && existing().locked == false;
+      }
+
+      // Subcollection: History
+      match /history/{historyId} {
+        allow get: if isValidId(userId) && isValidId(historyId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(historyId)
+          && isOwner(userId)
+          && isValidHistory(incoming(), userId)
+          && incoming().createdAt == request.time
+          && hasWorkspace(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(historyId) && isOwner(userId);
+      }
+    }
+  }
+}
